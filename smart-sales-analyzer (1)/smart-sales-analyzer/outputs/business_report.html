@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Smart Sales Analyzers — Business Report</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 32px; background: #f8fafc; color: #0f172a; line-height: 1.5; }
+    .container { max-width: 980px; margin: 0 auto; background: #ffffff; padding: 36px; border-radius: 12px; box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06); }
+    h1 { margin-top: 0; color: #0369a1; }
+    h2 { border-bottom: 2px solid #e2e8f0; padding-bottom: 6px; margin-top: 32px; color: #0f172a; }
+    .meta { color: #64748b; font-size: 14px; margin-bottom: 24px; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; margin: 20px 0; }
+    .card { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 10px; padding: 14px 16px; }
+    .card .label { font-size: 12px; font-weight: 600; color: #0369a1; text-transform: uppercase; letter-spacing: 0.04em; }
+    .card .value { font-size: 22px; font-weight: 700; margin-top: 6px; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin: 14px 0; }
+    th, td { border-bottom: 1px solid #e2e8f0; padding: 9px 12px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    img { width: 100%; max-width: 900px; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; margin: 12px 0; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Smart Sales Analyzers — Business Report</h1>
+    <div class="meta">Source dataset: <strong>synthetic_retail_sales.csv</strong> &bull; Generated: 2026-12-20 16:06</div>
+
+    <div class="kpis">
+      <div class="card"><div class="label">Total Revenue</div><div class="value">170,074,200.00</div></div>
+      <div class="card"><div class="label">Units Sold</div><div class="value">14,886</div></div>
+      <div class="card"><div class="label">Unique Orders</div><div class="value">4,985</div></div>
+      <div class="card"><div class="label">Average Order Value</div><div class="value">34,117.19</div></div>
+    </div>
+
+    <section>
+      <h2>Executive Dashboard Overview</h2>
+      <img src="02_kpi_dashboard_overview.png" alt="Executive Dashboard Overview">
+    </section>
+
+    <section>
+      <h2>Data Cleaning Summary</h2>
+      <table>
+        <tr><th>Check</th><th class="num">Result</th></tr>
+        <tr><td>Original rows</td><td class='num'>5,025</td></tr>
+<tr><td>Duplicate rows removed</td><td class='num'>25</td></tr>
+<tr><td>Invalid rows removed</td><td class='num'>15</td></tr>
+<tr><td>Cleaned rows</td><td class='num'>4,985</td></tr>
+<tr><td>Missing Sales estimated</td><td class='num'>10</td></tr>
+<tr><td>Missing text values filled</td><td class='num'>30</td></tr>
+      </table>
+    </section>
+
+    <section>
+      <h2>Revenue by Category</h2>
+      <table><tr><th>Category</th><th class="num">Revenue</th></tr><tr><td>Electronics</td><td class='num'>104,011,500.00</td></tr>
+<tr><td>Furniture</td><td class='num'>56,507,000.00</td></tr>
+<tr><td>Clothing</td><td class='num'>6,582,600.00</td></tr>
+<tr><td>Groceries</td><td class='num'>2,973,100.00</td></tr></table>
+      <img src="03_revenue_by_category.png" alt="Revenue by Category">
+    </section>
+
+    <section>
+      <h2>Revenue by Region</h2>
+      <table><tr><th>Region</th><th class="num">Revenue</th></tr><tr><td>West</td><td class='num'>42,836,250.00</td></tr>
+<tr><td>North</td><td class='num'>42,640,000.00</td></tr>
+<tr><td>East</td><td class='num'>42,099,000.00</td></tr>
+<tr><td>South</td><td class='num'>41,758,250.00</td></tr>
+<tr><td>Unknown</td><td class='num'>740,700.00</td></tr></table>
+      <img src="04_revenue_by_region.png" alt="Revenue by Region">
+    </section>
+
+    <section>
+      <h2>Top 10 Products by Revenue</h2>
+      <table><tr><th>Product</th><th class="num">Revenue</th></tr><tr><td>Laptop</td><td class='num'>70,620,000.00</td></tr>
+<tr><td>Sofa</td><td class='num'>37,352,000.00</td></tr>
+<tr><td>Smartphone</td><td class='num'>30,294,000.00</td></tr>
+<tr><td>Desk</td><td class='num'>11,070,000.00</td></tr>
+<tr><td>Office Chair</td><td class='num'>8,085,000.00</td></tr>
+<tr><td>Jacket</td><td class='num'>3,753,000.00</td></tr>
+<tr><td>Headphones</td><td class='num'>3,097,500.00</td></tr>
+<tr><td>Jeans</td><td class='num'>2,102,400.00</td></tr>
+<tr><td>Rice Bag</td><td class='num'>1,584,800.00</td></tr>
+<tr><td>Cooking Oil</td><td class='num'>1,108,800.00</td></tr></table>
+      <img src="05_top_10_products.png" alt="Top 10 Products">
+    </section>
+
+    <section>
+      <h2>Monthly Sales Trend</h2>
+      <img src="06_monthly_sales_trend.png" alt="Monthly Sales Trend">
+    </section>
+
+    <section>
+      <h2>Revenue by Payment Mode</h2>
+      <table><tr><th>Payment Method</th><th class="num">Revenue</th></tr><tr><td>UPI</td><td class='num'>44,945,650.00</td></tr>
+<tr><td>Credit Card</td><td class='num'>42,987,050.00</td></tr>
+<tr><td>Cash</td><td class='num'>41,641,250.00</td></tr>
+<tr><td>Debit Card</td><td class='num'>40,500,250.00</td></tr></table>
+      <img src="07_revenue_by_payment_mode.png" alt="Revenue by Payment Mode">
+    </section>
+
+    
+    <section>
+      <h2>Sales Scenario Simulation — South</h2>
+      <table>
+        <tr><th>Metric</th><th class="num">Value</th></tr>
+        <tr><td>Actual Sales</td><td class="num">41,758,250.00</td></tr>
+        <tr><td>Simulated Sales (+15.0%)</td><td class="num">48,021,987.50</td></tr>
+        <tr><td>Difference</td><td class="num">+6,263,737.50</td></tr>
+      </table>
+      <img src="08_scenario_simulation.png" alt="Scenario Simulation Chart">
+    </section>
+    
+  </div>
+</body>
+</html>
