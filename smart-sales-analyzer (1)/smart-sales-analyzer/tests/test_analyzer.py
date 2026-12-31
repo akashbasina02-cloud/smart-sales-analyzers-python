@@ -12,6 +12,7 @@ import pandas as pd
 
 from smart_sales_analyzer import (
     compute_kpis,
+    generate_business_report,
     filter_dataframe,
     load_and_clean,
     query_sales_data,
@@ -91,6 +92,33 @@ class TestSmartSalesAnalyzer(unittest.TestCase):
     self.assertIn("couldn't match", str(res_unknown["message"]).lower())
     res_empty = query_sales_data("   ", self.df)
     self.assertIn("type a question", str(res_empty["message"]).lower())
+
+
+  def test_report_embeds_generated_chart_pngs(self) -> None:
+    import base64
+
+    pixel = base64.b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jM1sAAAAASUVORK5CYII="
+    )
+    names = [
+        "02_kpi_dashboard_overview.png",
+        "03_revenue_by_category.png",
+        "04_revenue_by_region.png",
+        "05_top_10_products.png",
+        "06_monthly_sales_trend.png",
+        "07_revenue_by_payment_mode.png",
+        "08_scenario_simulation.png",
+    ]
+    with tempfile.TemporaryDirectory() as folder:
+      out = Path(folder)
+      for name in names:
+        (out / name).write_bytes(pixel)
+      sim = simulate_region_sales(self.df, "South", 15.0)
+      report_path = generate_business_report(self.df, self.report, out, "sample.csv", sim)
+      result = report_path.read_text(encoding="utf-8")
+      self.assertEqual(result.count("data:image/png;base64,"), len(names))
+      for name in names:
+        self.assertNotIn(f'src="{name}"', result)
 
 
 if __name__ == "__main__":
