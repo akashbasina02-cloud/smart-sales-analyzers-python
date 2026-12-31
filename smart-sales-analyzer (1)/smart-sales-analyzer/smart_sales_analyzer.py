@@ -21,6 +21,7 @@ For Google Colab / Jupyter interactive ipywidgets dashboard, run:
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime
 from pathlib import Path
 import sys
@@ -535,12 +536,20 @@ def generate_business_report(
     csv_name: str,
     sim: dict[str, float | str] | None = None,
 ) -> Path:
-  """Generate a standalone, downloadable HTML business report with embedded chart refs."""
+  """Generate a portable HTML business report with inline PNG charts."""
   kpis = compute_kpis(df)
   category = grouped_sales(df, "Category")
   region = grouped_sales(df, "Region")
   payment = grouped_sales(df, "Payment_Mode")
   top_products = grouped_sales(df, "Product").head(10)
+
+  def chart_src(filename: str) -> str:
+    """Embed generated chart data so the report travels without its PNG files."""
+    path = output_dir / filename
+    if not path.is_file():
+      return filename
+    payload = base64.b64encode(path.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{payload}"
 
   def _rows_html(series: pd.Series) -> str:
     if series.empty:
@@ -566,7 +575,7 @@ def generate_business_report(
         <tr><td>Simulated Sales ({float(sim['pct_change']):+.1f}%)</td><td class="num">{money(float(sim['simulated']))}</td></tr>
         <tr><td>Difference</td><td class="num">{float(sim['difference']):+,.2f}</td></tr>
       </table>
-      <img src="08_scenario_simulation.png" alt="Scenario Simulation Chart">
+      <img src="{chart_src('08_scenario_simulation.png')}" alt="Scenario Simulation Chart">
     </section>
     """
 
@@ -606,7 +615,7 @@ def generate_business_report(
 
     <section>
       <h2>Executive Dashboard Overview</h2>
-      <img src="02_kpi_dashboard_overview.png" alt="Executive Dashboard Overview">
+      <img src="{chart_src('02_kpi_dashboard_overview.png')}" alt="Executive Dashboard Overview">
     </section>
 
     <section>
@@ -620,30 +629,30 @@ def generate_business_report(
     <section>
       <h2>Revenue by Category</h2>
       <table><tr><th>Category</th><th class="num">Revenue</th></tr>{_rows_html(category)}</table>
-      <img src="03_revenue_by_category.png" alt="Revenue by Category">
+      <img src="{chart_src('03_revenue_by_category.png')}" alt="Revenue by Category">
     </section>
 
     <section>
       <h2>Revenue by Region</h2>
       <table><tr><th>Region</th><th class="num">Revenue</th></tr>{_rows_html(region)}</table>
-      <img src="04_revenue_by_region.png" alt="Revenue by Region">
+      <img src="{chart_src('04_revenue_by_region.png')}" alt="Revenue by Region">
     </section>
 
     <section>
       <h2>Top 10 Products by Revenue</h2>
       <table><tr><th>Product</th><th class="num">Revenue</th></tr>{_rows_html(top_products)}</table>
-      <img src="05_top_10_products.png" alt="Top 10 Products">
+      <img src="{chart_src('05_top_10_products.png')}" alt="Top 10 Products">
     </section>
 
     <section>
       <h2>Monthly Sales Trend</h2>
-      <img src="06_monthly_sales_trend.png" alt="Monthly Sales Trend">
+      <img src="{chart_src('06_monthly_sales_trend.png')}" alt="Monthly Sales Trend">
     </section>
 
     <section>
       <h2>Revenue by Payment Mode</h2>
       <table><tr><th>Payment Method</th><th class="num">Revenue</th></tr>{_rows_html(payment)}</table>
-      <img src="07_revenue_by_payment_mode.png" alt="Revenue by Payment Mode">
+      <img src="{chart_src('07_revenue_by_payment_mode.png')}" alt="Revenue by Payment Mode">
     </section>
 
     {sim_block}

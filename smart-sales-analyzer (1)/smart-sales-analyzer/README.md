@@ -27,7 +27,6 @@ smart-sales-analyzer/
 ├── smart_sales_analyzer.py                 # Core engine + CLI tool + HTML report generator
 ├── colab_dashboard.py                      # Interactive ipywidgets dashboard for Colab / Jupyter
 ├── requirements.txt
-├── .gitignore
 ├── LICENSE
 └── README.md
 ```
@@ -40,7 +39,7 @@ Based on the project concept review, all five core recommendations are built and
 2. **Global Filter-Driven KPIs & Charts:** Filter dynamically by `Region`, `Category`, and `Payment_Mode` — every KPI card, table, chart, simulation, and Q&A answer updates automatically (via live multi-select widgets in `colab_dashboard.py` or `--region`, `--category`, `--payment` CLI flags).
 3. **Transparent Sales Scenario Simulation:** Clearly displays **Actual sales**, **Simulated sales**, **Absolute difference**, and **Percentage change** in both text and annotated comparison chart.
 4. **Automated Edge-Case Testing (`tests/test_analyzer.py`):** Verifies sample CSV cleaning counts, missing-column errors, all-invalid-row handling, empty-filter safety, valid filtering, simulation math, and Q&A fallback behavior.
-5. **Downloadable Business Report (`outputs/business_report.html`):** Generates a clean, self-contained HTML report with KPI cards, cleaning stats, category/region/product/payment tables, scenario simulation, and charts.
+5. **Downloadable Business Report (`outputs/business_report.html`):** Generates a clean, self-contained HTML report with inline chart PNGs, KPI cards, cleaning stats, category/region/product/payment tables, scenario simulation, and charts.
 
 ## Outputs & Screenshots
 
@@ -74,9 +73,9 @@ Based on the project concept review, all five core recommendations are built and
 ### 10. Automated Edge-Case Test Results
 ![Test Results Screenshot](outputs/10_test_results_screenshot.png)
 
-> A downloadable standalone HTML business report is also generated at [`outputs/business_report.html`](outputs/business_report.html), alongside [`outputs/cleaned_sales_data.csv`](outputs/cleaned_sales_data.csv) and [`outputs/cleaning_report.csv`](outputs/cleaning_report.csv).
+> A downloadable standalone HTML business report with embedded chart PNGs is also generated at [`outputs/business_report.html`](outputs/business_report.html), alongside [`outputs/cleaned_sales_data.csv`](outputs/cleaned_sales_data.csv) and [`outputs/cleaning_report.csv`](outputs/cleaning_report.csv).
 
-## Quick Start (Local Terminal)
+## Quick Start (Local Terminal; Python 3.10+)
 
 ```bash
 pip install -r requirements.txt
@@ -116,18 +115,9 @@ Upload the project folder (or clone this repo in Colab) and run:
 | `Sales` | Line-item revenue (estimated from `Quantity × Unit_Price` if missing) |
 | `Payment_Mode` | Payment method (`Cash`, `UPI`, `Credit Card`, `Debit Card`) |
 
-## Push to GitHub
+## Repository layout
 
-Inside this folder, run:
-
-```bash
-git init
-git add .
-git commit -m "Smart Sales Analyzers: Python sales analysis with reports, tests & screenshots"
-git branch -M main
-git remote add origin https://github.com/<your-username>/<your-repo-name>.git
-git push -u origin main
-```
+The repository root README provides a concise portfolio overview. Keep developing and running this project from its nested application directory.
 
 ## License
 
