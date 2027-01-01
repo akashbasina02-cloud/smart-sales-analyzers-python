@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "smart-sales-analyzer"
+version = "1.1.0"
+description = "Retail sales data quality, analysis and chronological forecasting"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {file = "LICENSE"}
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "matplotlib>=3.7",
+    "openpyxl>=3.1,<4",
+]
+
+[project.scripts]
+smart-sales = "smart_sales_analyzer:main"
+smart-sales-intelligence = "advanced_sales:main"
+
+[tool.setuptools]
+py-modules = ["smart_sales_analyzer", "advanced_sales"]
