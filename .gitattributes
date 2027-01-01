@@ -1,0 +1,2 @@
+# Exclude the Python-generated business report from source-language statistics.
+"smart-sales-analyzer (1)/smart-sales-analyzer/outputs/business_report.html" linguist-generated=true
