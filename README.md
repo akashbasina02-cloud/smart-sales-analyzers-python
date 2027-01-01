@@ -23,7 +23,13 @@ These come from the committed sample dataset [cleaning_report.csv](smart-sales-a
 
 ## Reproducible workflow
 
-CSV input → schema validation → deduplication and cleaning → filters → KPIs and visualizations → scenario analysis/Q&A → CSV, PNG and standalone HTML report.
+CSV input → strict schema and record-shape checks → exact duplicate detection and row validation → quality audit → filtering and analytics → CSV, PNG, standalone HTML and a run manifest.
+
+### Reproducible data-quality audit
+
+The terminal pipeline now writes one audit record per source data record, including accepted, duplicate and rejected dispositions; multiple rejection reason codes; and explicit blank-value repair flags. The output manifest records a SHA-256 checksum of the source, filter/scenario settings, pre-filter quality totals, exported row count, and checksums for all generated output files other than the manifest itself. This separates ingestion quality from business filtering and makes a run traceable without publishing personal data.
+
+The included synthetic data still reconciles exactly: **5,025 = 4,985 accepted + 25 duplicate + 15 rejected**. Only blank Sales values are estimated (10 sample rows); malformed supplied values are rejected. Leading zeros and literal identifiers such as `NA` remain intact.
 
 - Dynamic region/category/payment filtering with pandas and NumPy.
 - Revenue by product, category, region, payment method, and month.
@@ -39,17 +45,17 @@ Python 3.10+, pip, and listed dependencies required.
 git clone https://github.com/akashbasina02-cloud/smart-sales-analyzers-python.git
 cd 'smart-sales-analyzers-python/smart-sales-analyzer (1)/smart-sales-analyzer'
 python -m pip install -r requirements.txt
-python smart_sales_analyzer.py --report-only
+python smart_sales_analyzer.py --report-only --output-dir run-output
 python -m unittest discover -s tests -v
 ```
 
 Example filtered run:
 
 ```bash
-python smart_sales_analyzer.py --report-only --region South West --category Electronics --simulate-region South --simulate-pct 15
+python smart_sales_analyzer.py --report-only --region South West --category Electronics --simulate-region South --simulate-pct 15 --output-dir filtered-output
 ```
 
-Run `python smart_sales_analyzer.py` without flags for interactive CLI. Use `%run colab_dashboard.py` inside a notebook after changing into the application directory. Eight unit tests passed locally on 1 January 2027, covering cleaning counts, missing columns, invalid rows, empty filters, valid filtering, scenario math, Q&A fallback and embedded charts in the portable HTML report. The report-only CLI also completed end-to-end, generating 10 output files. The checked-in report contains seven inline PNG charts and can be downloaded and opened without separate image files.
+Run `python smart_sales_analyzer.py` without flags for interactive CLI. Use `%run colab_dashboard.py` inside a notebook after changing into the application directory. **18 automated tests passed locally on 1 January 2027**, including a subprocess CLI test that reconciles the audit and verifies all generated output checksums. Full and filtered runs exported 4,985 and 640 cleaned rows respectively, with 12 output files each, including `quality_audit.csv` and `run_manifest.json`. See the application README for the audit schema, validation policy and limitations. The checked-in business report and screenshots are prior sample outputs; regenerate reports in a separate directory for current audit evidence.
 
 [Source and full setup](smart-sales-analyzer%20%281%29/smart-sales-analyzer/README.md) • [Test suite](smart-sales-analyzer%20%281%29/smart-sales-analyzer/tests) • [Sample data](smart-sales-analyzer%20%281%29/smart-sales-analyzer/data/synthetic_retail_sales.csv) • [All recorded outputs](smart-sales-analyzer%20%281%29/smart-sales-analyzer/outputs) • [Business report HTML](smart-sales-analyzer%20%281%29/smart-sales-analyzer/outputs/business_report.html) (download/open locally)
 
