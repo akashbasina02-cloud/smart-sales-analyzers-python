@@ -1,0 +1,30 @@
+name: Python analytics checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: 'smart-sales-analyzer (1)/smart-sales-analyzer'
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: 'smart-sales-analyzer (1)/smart-sales-analyzer/requirements.txt'
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt
+      - name: Run unit and CLI integration tests
+        run: python -m unittest discover -s tests -v
