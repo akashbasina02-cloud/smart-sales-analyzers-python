@@ -22,6 +22,10 @@ from __future__ import annotations
 
 import argparse
 import base64
+import csv
+import hashlib
+import io
+import json
 from datetime import datetime
 from pathlib import Path
 import sys
@@ -111,83 +115,123 @@ def find_csv_path(explicit_path: str | None = None) -> Path:
     ) from exc
 
 
-def load_and_clean(
+def load_and_clean_with_audit(
     path: Path | str,
-) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
-  """Load, validate, deduplicate, and clean a retail sales CSV file."""
-  raw = pd.read_csv(path)
-  raw.columns = raw.columns.astype(str).str.strip()
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int], pd.DataFrame]:
+  """Read a UTF-8 CSV and produce cleaned data plus one disposition per input record.
 
-  missing = [col for col in REQUIRED_COLUMNS if col not in raw.columns]
+  A malformed CSV shape or ambiguous header fails the entire batch. Row-level
+  business errors are rejected, not silently repaired, except documented blank
+  Sales estimates and optional text fills. Record numbers are 1-based data
+  records (excluding the header and completely empty records), not line numbers.
+  """
+  source = Path(path).read_bytes()
+  reader = csv.reader(io.StringIO(source.decode("utf-8-sig"), newline=""), strict=True)
+  try:
+    header = next(reader)
+  except StopIteration as exc:
+    raise ValueError("The CSV is empty.") from exc
+  columns = [name.strip() for name in header]
+  if not columns or "" in columns or len(set(columns)) != len(columns):
+    raise ValueError("The CSV has a blank or duplicate column name.")
+  missing = [col for col in REQUIRED_COLUMNS if col not in columns]
   if missing:
-    raise ValueError(
-        "The CSV is missing required columns: "
-        + ", ".join(missing)
-        + "\nRequired columns are: "
-        + ", ".join(REQUIRED_COLUMNS)
-    )
+    raise ValueError("The CSV is missing required columns: " + ", ".join(missing))
 
-  df = raw.copy()
-  original_rows = len(df)
-  duplicate_rows = int(df.duplicated().sum())
-  df = df.drop_duplicates().copy()
+  records = []
+  for row in reader:
+    if not row:
+      continue
+    if len(row) != len(columns):
+      raise ValueError(f"CSV record {len(records) + 1} has {len(row)} fields; expected {len(columns)}.")
+    records.append(row)
+  raw = pd.DataFrame(records, columns=columns, dtype="string")
+  raw.attrs["source_sha256"] = hashlib.sha256(source).hexdigest()
+  original_rows = len(raw)
+  duplicates = raw.duplicated()
+  df = raw.loc[~duplicates].copy()
 
-  df["Order_Date"] = pd.to_datetime(df["Order_Date"], errors="coerce")
+  df["Order_Date"] = pd.to_datetime(
+      df["Order_Date"].str.strip().where(df["Order_Date"].str.strip().str.fullmatch(r"\d{4}-\d{2}-\d{2}")),
+      format="%Y-%m-%d", errors="coerce",
+  )
+  sales_was_missing = df["Sales"].str.strip().eq("")
   for col in ("Quantity", "Unit_Price", "Sales"):
-    df[col] = pd.to_numeric(df[col], errors="coerce")
+    # Convert explicitly to float for a stable numeric dtype and finite checks.
+    df[col] = pd.to_numeric(df[col].str.strip(), errors="coerce").astype("float64")
     df[col] = df[col].replace([np.inf, -np.inf], np.nan)
 
   for col in ("Order_ID", "Product", "Category", "Region", "Payment_Mode"):
-    df[col] = df[col].astype("string").str.strip().replace("", pd.NA)
+    df[col] = df[col].str.strip().replace("", pd.NA)
 
-  # Track missing Sales after deduplication & numeric coercion, then estimate from Qty * Unit_Price
-  sales_was_missing = df["Sales"].isna()
-  df["Sales"] = df["Sales"].fillna(df["Quantity"] * df["Unit_Price"])
-
-  valid = (
-      df["Order_Date"].notna()
-      & df["Order_ID"].notna()
-      & df["Product"].notna()
-      & df["Quantity"].notna()
-      & (df["Quantity"] > 0)
-      & (df["Quantity"] % 1 == 0)
-      & df["Unit_Price"].notna()
-      & (df["Unit_Price"] >= 0)
-      & df["Sales"].notna()
-      & (df["Sales"] >= 0)
+  # Estimate only genuinely blank values; malformed, negative or infinite
+  # supplied Sales are errors, not blanks. Guard multiplication overflow.
+  df.loc[sales_was_missing, "Sales"] = (
+      df.loc[sales_was_missing, "Quantity"] * df.loc[sales_was_missing, "Unit_Price"]
   )
-
+  df["Sales"] = df["Sales"].replace([np.inf, -np.inf], np.nan)
+  checks = {
+      "invalid_order_date": df["Order_Date"].isna(),
+      "missing_order_id": df["Order_ID"].isna(),
+      "missing_product": df["Product"].isna(),
+      "invalid_quantity": (
+          df["Quantity"].isna() | (df["Quantity"] <= 0)
+          | (df["Quantity"] % 1 != 0) | (df["Quantity"] > 2**53 - 1)
+      ),
+      "invalid_unit_price": df["Unit_Price"].isna() | (df["Unit_Price"] < 0),
+      "invalid_sales": df["Sales"].isna() | (df["Sales"] < 0),
+  }
+  errors = pd.DataFrame(checks, index=df.index)
+  valid = ~errors.any(axis=1)
   invalid_rows = int((~valid).sum())
-  missing_sales_estimated = int(sales_was_missing.loc[valid].sum())
+
+  audit = pd.DataFrame({
+      "source_record": np.arange(1, original_rows + 1),
+      "disposition": "accepted",
+      "reason": "",
+      "sales_estimated": False,
+      "optional_text_fills": 0,
+  }, index=raw.index)
+  audit.loc[duplicates, ["disposition", "reason"]] = ["duplicate", "exact_duplicate"]
+  invalid_index = df.index[~valid]
+  audit.loc[invalid_index, "disposition"] = "rejected"
+  audit.loc[invalid_index, "reason"] = errors.loc[invalid_index].apply(
+      lambda row: ";".join(name for name, failed in row.items() if failed), axis=1
+  ) if len(invalid_index) else ""
   df = df.loc[valid].copy()
-
   if df.empty:
-    raise ValueError(
-        "No valid records remain after cleaning. Please check your CSV."
-    )
+    raise ValueError("No valid records remain after cleaning. Please check your CSV.")
 
-  missing_categories_filled = int(
-      sum(
-          df[col].isna().sum()
-          for col in ("Category", "Region", "Payment_Mode")
-      )
-  )
-  df["Quantity"] = df["Quantity"].astype(int)
-  for col in ("Category", "Region", "Payment_Mode"):
-    df[col] = df[col].fillna("Unknown")
-
+  text_cols = ["Category", "Region", "Payment_Mode"]
+  text_counts = df[text_cols].isna().sum(axis=1)
+  audit.loc[df.index, "sales_estimated"] = sales_was_missing.loc[df.index]
+  audit.loc[df.index, "optional_text_fills"] = text_counts
+  df["Quantity"] = df["Quantity"].astype("int64")
+  df[text_cols] = df[text_cols].fillna("Unknown")
   df["Month"] = df["Order_Date"].dt.to_period("M").astype(str)
   df["Year"] = df["Order_Date"].dt.year
 
+  if not np.isfinite(df["Sales"].sum()):
+    raise ValueError("Total Sales exceeds the supported finite numeric range.")
   report = {
       "Original rows": original_rows,
-      "Duplicate rows removed": duplicate_rows,
+      "Duplicate rows removed": int(duplicates.sum()),
       "Invalid rows removed": invalid_rows,
       "Cleaned rows": len(df),
-      "Missing Sales estimated": missing_sales_estimated,
-      "Missing text values filled": missing_categories_filled,
+      "Missing Sales estimated": int(audit["sales_estimated"].sum()),
+      "Missing text values filled": int(audit["optional_text_fills"].sum()),
   }
-  return raw, df, report
+  if original_rows != report["Duplicate rows removed"] + invalid_rows + len(df):
+    raise RuntimeError("Input row reconciliation failed.")
+  return raw, df, report, audit
+
+
+def load_and_clean(
+    path: Path | str,
+) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, int]]:
+  """Backward-compatible cleaning entry point used by the notebook."""
+  raw, cleaned, report, _ = load_and_clean_with_audit(path)
+  return raw, cleaned, report
 
 
 def filter_dataframe(
@@ -237,7 +281,7 @@ def compute_kpis(df: pd.DataFrame) -> dict[str, float | int]:
   order_totals = df.groupby("Order_ID")["Sales"].sum()
   return {
       "Total Revenue": float(df["Sales"].sum()),
-      "Units Sold": int(df["Quantity"].sum()),
+      "Units Sold": sum(map(int, df["Quantity"])),
       "Unique Orders": int(df["Order_ID"].nunique()),
       "Average Order Value": float(order_totals.mean()),
       "Largest Order Value": float(order_totals.max()),
@@ -456,8 +500,12 @@ def simulate_region_sales(
     df: pd.DataFrame, region: str, pct_change: float
 ) -> dict[str, float | str]:
   """Calculate actual vs simulated revenue transparently for a region."""
+  if not np.isfinite(pct_change) or pct_change < -100:
+    raise ValueError("Percentage change must be finite and at least -100%.")
   actual = float(df.loc[df["Region"].astype(str) == region, "Sales"].sum())
   simulated = actual * (1.0 + pct_change / 100.0)
+  if not np.isfinite(simulated):
+    raise ValueError("Simulated revenue exceeds the supported finite range.")
   return {
       "region": region,
       "pct_change": float(pct_change),
@@ -1033,10 +1081,10 @@ def interactive_cli(df: pd.DataFrame, output_dir: Path) -> None:
         continue
       try:
         pct = float(input("Enter % change (e.g., 15 or -10): ").strip())
-      except ValueError:
-        print("Please enter a valid number for percentage change.")
+        sim = simulate_region_sales(df, region, pct)
+      except ValueError as exc:
+        print(f"Invalid percentage change: {exc}")
         continue
-      sim = simulate_region_sales(df, region, pct)
       print(f"\nScenario for {sim['region']} ({sim['pct_change']:+.1f}%):")
       print(f"  Actual revenue   : {money(float(sim['actual']))}")
       print(f"  Simulated revenue: {money(float(sim['simulated']))}")
@@ -1060,7 +1108,8 @@ def parse_args() -> argparse.Namespace:
   parser = argparse.ArgumentParser(
       description="Smart Sales Analyzers — Python-only retail sales analysis."
   )
-  parser.add_argument("--csv", type=str, default=None, help="Path to CSV file.")
+  parser.add_argument("--csv", type=str, default=None, help="Path to UTF-8 CSV file.")
+  parser.add_argument("--output-dir", type=Path, default=None, help="Write this run to a separate output directory.")
   parser.add_argument(
       "--report-only",
       action="store_true",
@@ -1079,10 +1128,9 @@ def main() -> int:
   if args.report_only:
     matplotlib.use("Agg")
 
-  output_dir = get_output_dir()
   try:
     csv_path = find_csv_path(args.csv)
-    _, sales_df, cleaning_report = load_and_clean(csv_path)
+    raw, sales_df, cleaning_report, audit = load_and_clean_with_audit(csv_path)
   except Exception as exc:
     print(f"ERROR: Dataset could not be loaded.\nReason: {exc}", file=sys.stderr)
     return 1
@@ -1097,6 +1145,24 @@ def main() -> int:
     print("ERROR: No rows match the selected filters.", file=sys.stderr)
     return 1
 
+  regions = sorted(active_df["Region"].astype(str).unique())
+  if args.simulate_region and args.simulate_region not in regions:
+    print("ERROR: Simulation region not found in filtered data.", file=sys.stderr)
+    return 1
+  try:
+    simulate_region_sales(active_df, args.simulate_region or ("South" if "South" in regions else regions[0]), args.simulate_pct)
+  except ValueError as exc:
+    print(f"ERROR: {exc}", file=sys.stderr)
+    return 1
+
+  output_dir = args.output_dir.expanduser().resolve() if args.output_dir else get_output_dir()
+  if csv_path.resolve() in {
+      output_dir / "cleaned_sales_data.csv", output_dir / "cleaning_report.csv",
+      output_dir / "quality_audit.csv", output_dir / "run_manifest.json",
+  }:
+    print("ERROR: Input CSV overlaps an output file. Choose another --output-dir.", file=sys.stderr)
+    return 1
+  output_dir.mkdir(parents=True, exist_ok=True)
   print_summary(csv_path, active_df, cleaning_report)
   saved = save_all_reports(
       active_df,
@@ -1107,6 +1173,26 @@ def main() -> int:
       sim_pct=args.simulate_pct,
       show_charts=False,
   )
+  audit_path = output_dir / "quality_audit.csv"
+  audit.to_csv(audit_path, index=False)
+  saved.append(audit_path)
+  manifest_path = output_dir / "run_manifest.json"
+  manifest = {
+      "source_file": csv_path.name,
+      "source_sha256": raw.attrs["source_sha256"],
+      "input_quality": cleaning_report,
+      "filters": {"region": args.region, "category": args.category, "payment_mode": args.payment},
+      "exported_rows": len(active_df),
+      "quality_audit_scope": "entire input before filters",
+      "scenario": {
+          "region": args.simulate_region or ("South" if "South" in regions else regions[0]),
+          "percentage_change": args.simulate_pct,
+      },
+      "output_sha256": {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in saved},
+      "outputs": [path.name for path in saved] + [manifest_path.name],
+  }
+  manifest_path.write_text(json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+  saved.append(manifest_path)
   print(f"\nSaved {len(saved)} output files to: {output_dir}")
   for file_path in saved:
     print(f"  - {file_path.name}")

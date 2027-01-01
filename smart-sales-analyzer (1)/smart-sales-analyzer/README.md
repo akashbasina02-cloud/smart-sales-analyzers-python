@@ -21,7 +21,9 @@ smart-sales-analyzer/
 │   ├── 10_test_results_screenshot.png      # Automated unittest verification screenshot
 │   ├── business_report.html                # Downloadable business report with embedded charts
 │   ├── cleaned_sales_data.csv              # Cleaned dataset export
-│   └── cleaning_report.csv                 # Data cleaning summary metrics
+│   ├── cleaning_report.csv                 # Data cleaning summary metrics
+│   ├── quality_audit.csv                   # Generated: one disposition per data record
+│   └── run_manifest.json                   # Generated: input/output SHA-256 + configuration
 ├── tests/
 │   └── test_analyzer.py                    # Edge-case unit test suite
 ├── smart_sales_analyzer.py                 # Core engine + CLI tool + HTML report generator
@@ -31,15 +33,39 @@ smart-sales-analyzer/
 └── README.md
 ```
 
+## Data ingestion and quality audit
+
+This Python pipeline validates the shape of a UTF-8 CSV before processing. Duplicate or blank header names and records with extra or missing fields fail the batch; a completely empty CSV record is ignored. Each parsed data record (1-based, excluding header and empty records; not a physical line number) receives one disposition:
+
+| Disposition | Rule |
+|---|---|
+| Accepted | Passes required ID, date, product and finite numeric checks |
+| Duplicate | Repeats a prior exact parsed record across all columns; first copy retained |
+| Rejected | One or more invalid fields; reason codes retained in the audit |
+
+Dates must use ISO `YYYY-MM-DD`. Quantity must be a positive whole number within the exactly representable integer range up to 2^53−1; Unit_Price and Sales must be finite and nonnegative. Only **blank** Sales are estimated from Quantity × Unit_Price; malformed or infinite supplied amounts are rejected. Optional blank category, region and payment mode are filled with `Unknown`, while identifiers remain text (including leading zeros and the literal value `NA`). Multiple different line items in the same order remain valid.
+
+**Actual sample reconciliation:** 5,025 raw records = 4,985 accepted + 25 exact duplicates + 15 rejected. Accepted rows include 10 blank Sales estimates and 30 optional-text fills. The audit records dispositions and repairs without duplicating the source row contents.
+
+CLI-generated artifacts include:
+
+- `quality_audit.csv`: `source_record`, `disposition`, `reason`, `sales_estimated`, `optional_text_fills` for all records, before filtering.
+- `run_manifest.json`: source basename and SHA-256, input quality totals, chosen filters and scenario, number of exported rows, output names and SHA-256 for all 11 output files other than the manifest itself.
+- `cleaned_sales_data.csv` and dashboard/report outputs are scoped to the active filter, while cleaning totals and audit cover the whole source.
+
+Use a separate `--output-dir` for each run to keep historic reports from being overwritten. This is a local, in-memory batch pipeline, not a distributed or streaming platform. Exact row equality is not business-key deduplication (line items may share an order ID), and checksums demonstrate file identity, not data truth or authorship. The sample is synthetic; no real operational validation is claimed.
+
 ## Key Upgrades Implemented
 
-Based on the project concept review, all five core recommendations are built and verified:
+These core capabilities are implemented:
 
 1. **Smarter Natural-Language Q&A (`query_sales_data`):** Supports synonyms (`earning`, `income`, `selling`, `aov`, `zone`), specific region/category lookups (e.g., `"sales in South"`, `"Electronics revenue"`), `show data` preview, and clear fallback guidance when a question isn't matched.
 2. **Global Filter-Driven KPIs & Charts:** Filter dynamically by `Region`, `Category`, and `Payment_Mode` — every KPI card, table, chart, simulation, and Q&A answer updates automatically (via live multi-select widgets in `colab_dashboard.py` or `--region`, `--category`, `--payment` CLI flags).
 3. **Transparent Sales Scenario Simulation:** Clearly displays **Actual sales**, **Simulated sales**, **Absolute difference**, and **Percentage change** in both text and annotated comparison chart.
 4. **Automated Edge-Case Testing (`tests/test_analyzer.py`):** Verifies sample CSV cleaning counts, missing-column errors, all-invalid-row handling, empty-filter safety, valid filtering, simulation math, and Q&A fallback behavior.
 5. **Downloadable Business Report (`outputs/business_report.html`):** Generates a clean, self-contained HTML report with inline chart PNGs, KPI cards, cleaning stats, category/region/product/payment tables, scenario simulation, and charts.
+
+6. **Auditable ingestion:** strict schema and record validation, row dispositions, repair flags, isolated output folders and checksum manifests.
 
 ## Outputs & Screenshots
 
@@ -70,7 +96,7 @@ Based on the project concept review, all five core recommendations are built and
 ### 9. Natural-Language Q&A ("Let's Chat") Examples
 ![Q&A Examples Screenshot](outputs/09_qa_chat_examples_screenshot.png)
 
-### 10. Automated Edge-Case Test Results
+### 10. Historical automated test screenshot
 ![Test Results Screenshot](outputs/10_test_results_screenshot.png)
 
 > A downloadable standalone HTML business report with embedded chart PNGs is also generated at [`outputs/business_report.html`](outputs/business_report.html), alongside [`outputs/cleaned_sales_data.csv`](outputs/cleaned_sales_data.csv) and [`outputs/cleaning_report.csv`](outputs/cleaning_report.csv).
@@ -83,15 +109,19 @@ pip install -r requirements.txt
 # Interactive CLI menu + report generation
 python smart_sales_analyzer.py
 
-# Report-only mode (saves all CSVs, PNG charts, and business_report.html)
-python smart_sales_analyzer.py --report-only
+# Report-only mode (saves all CSVs, PNG charts, business_report.html, audit and manifest)
+python smart_sales_analyzer.py --report-only --output-dir run-output
 
 # Filter by region/category and simulate a +15% scenario
-python smart_sales_analyzer.py --report-only --region South West --category Electronics --simulate-region South --simulate-pct 15
+python smart_sales_analyzer.py --report-only --region South West --category Electronics --simulate-region South --simulate-pct 15 --output-dir filtered-output
 
 # Run automated tests
 python -m unittest discover -s tests -v
 ```
+
+### Verification
+
+On 1 January 2027, 18 automated tests passed locally, including malformed CSV structure, duplicate headers, preserved IDs, invalid Sales, multi-reason rejection, same-order line items, numeric overflow, scenario validation, checksum reconciliation, and an actual filtered report-only subprocess. Full and filtered synthetic sample CLI runs produced 12 files each, exported 4,985 and 640 rows respectively, and all 11 recorded output checksums were verified in both runs. The project uses floating-point analytics, not accounting-grade decimal arithmetic; it has not been tested at production scale. The notebook retains its existing dashboard and cleaning interface; the manifest and audit exports described above are available through the CLI.
 
 ## Run in Google Colab / Jupyter
 
@@ -105,14 +135,14 @@ Upload the project folder (or clone this repo in Colab) and run:
 
 | Column | Description |
 | :--- | :--- |
-| `Order_ID` | Unique order identifier |
+| `Order_ID` | Order identifier; may repeat across distinct line items |
 | `Order_Date` | Date of the order (`YYYY-MM-DD`) |
 | `Product` | Product name |
 | `Category` | Product category |
 | `Region` | Sales region |
 | `Quantity` | Positive whole number of units sold |
 | `Unit_Price` | Price per single unit |
-| `Sales` | Line-item revenue (estimated from `Quantity × Unit_Price` if missing) |
+| `Sales` | Finite nonnegative line-item revenue (estimated from `Quantity × Unit_Price` only if blank) |
 | `Payment_Mode` | Payment method (`Cash`, `UPI`, `Credit Card`, `Debit Card`) |
 
 ## Repository layout
