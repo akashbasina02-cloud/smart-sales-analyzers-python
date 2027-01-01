@@ -1,6 +1,33 @@
 # Smart Sales Analyzers
 
+<p align="center"><a href="#quick-start-local-terminal-python-310"><img src="../../readme-overview.svg" width="100%" alt="SMART SALES ANALYZERS: 5,025 Raw records; 4,985 Cleaned rows; 18 Tests passed"/></a></p>
+
+[![Run: Python CLI](https://img.shields.io/badge/Run-Python%20CLI-16A085?style=for-the-badge)](#quick-start-local-terminal-python-310) [![Inspect: Core engine](https://img.shields.io/badge/Inspect-Core%20engine-7C3AED?style=for-the-badge)](smart_sales_analyzer.py) [![CI: 18 tests](https://img.shields.io/badge/CI-18%20tests-DB2777?style=for-the-badge)](https://github.com/akashbasina02-cloud/smart-sales-analyzers-python/actions/runs/53114831374) [![Report: HTML download](https://img.shields.io/badge/Report-HTML%20download-1594BD?style=for-the-badge)](outputs/business_report.html)
+
+[Quick start](#quick-start-local-terminal-python-310) · [Data quality](#data-ingestion-and-quality-audit) · [Report gallery](#outputs--screenshots) · [Verification](#verification) · [CSV schema](#required-csv-schema)
+
+
 A **100% Python** retail sales data cleaning, interactive filtering, visualization, scenario simulation, natural-language Q&A, and business reporting project (built as a first-year CSE Data Science project — no separate website/frontend required).
+
+## Project at a glance
+
+| Raw input | Cleaned rows | Duplicate | Rejected | Automated tests |
+|:---:|:---:|:---:|:---:|:---:|
+| 5,025 | 4,985 | 25 | 15 | 18 |
+
+![Recorded dashboard](outputs/02_kpi_dashboard_overview.png)
+
+```mermaid
+flowchart LR
+ A[Raw CSV] --> B[Schema validation]
+ B --> C[Exact duplicate detection]
+ C --> D[Row validation and audit]
+ D --> E[Filter and KPI engine]
+ E --> F[Charts and HTML report]
+ D --> G[Quality CSV]
+ F --> H[SHA-256 manifest]
+ G --> H
+```
 
 ## Project Structure
 
@@ -69,11 +96,21 @@ These core capabilities are implemented:
 
 ## Outputs & Screenshots
 
+These screenshots are authentic recorded sample outputs, not fresh runs. Open a group below to explore the report.
+
+<details>
+<summary><b>Executive dashboard and terminal output</b></summary>
+
 ### 1. Terminal Run Summary
 ![Terminal Summary Output](outputs/01_terminal_summary_screenshot.png)
 
 ### 2. Executive Dashboard Overview (KPIs + 4 Charts)
 ![Executive Dashboard Overview](outputs/02_kpi_dashboard_overview.png)
+
+</details>
+
+<details>
+<summary><b>Revenue analytics and scenario simulation</b></summary>
 
 ### 3. Revenue by Category
 ![Revenue by Category](outputs/03_revenue_by_category.png)
@@ -93,11 +130,18 @@ These core capabilities are implemented:
 ### 8. Transparent Sales Scenario Simulation (South Region, +15%)
 ![Sales Scenario Simulation](outputs/08_scenario_simulation.png)
 
+</details>
+
+<details>
+<summary><b>Assistant and historical test screenshots</b></summary>
+
 ### 9. Natural-Language Q&A ("Let's Chat") Examples
 ![Q&A Examples Screenshot](outputs/09_qa_chat_examples_screenshot.png)
 
 ### 10. Historical automated test screenshot
 ![Test Results Screenshot](outputs/10_test_results_screenshot.png)
+
+</details>
 
 > A downloadable standalone HTML business report with embedded chart PNGs is also generated at [`outputs/business_report.html`](outputs/business_report.html), alongside [`outputs/cleaned_sales_data.csv`](outputs/cleaned_sales_data.csv) and [`outputs/cleaning_report.csv`](outputs/cleaning_report.csv).
 
@@ -121,7 +165,7 @@ python -m unittest discover -s tests -v
 
 ### Verification
 
-On 1 January 2027, 18 automated tests passed locally, including malformed CSV structure, duplicate headers, preserved IDs, invalid Sales, multi-reason rejection, same-order line items, numeric overflow, scenario validation, checksum reconciliation, and an actual filtered report-only subprocess. Full and filtered synthetic sample CLI runs produced 12 files each, exported 4,985 and 640 rows respectively, and all 11 recorded output checksums were verified in both runs. The project uses floating-point analytics, not accounting-grade decimal arithmetic; it has not been tested at production scale. The notebook retains its existing dashboard and cleaning interface; the manifest and audit exports described above are available through the CLI.
+On 1 January 2027, 18 automated tests passed locally and [GitHub Actions passed](https://github.com/akashbasina02-cloud/smart-sales-analyzers-python/actions/runs/53114831374), including malformed CSV structure, duplicate headers, preserved IDs, invalid Sales, multi-reason rejection, same-order line items, numeric overflow, scenario validation, checksum reconciliation, and an actual filtered report-only subprocess. Full and filtered synthetic sample CLI runs produced 12 files each, exported 4,985 and 640 rows respectively, and all 11 recorded output checksums were verified in both runs. The project uses floating-point analytics, not accounting-grade decimal arithmetic; it has not been tested at production scale. The notebook retains its existing dashboard and cleaning interface; the manifest and audit exports described above are available through the CLI.
 
 ## Run in Google Colab / Jupyter
 
